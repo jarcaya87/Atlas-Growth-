@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<title>Atlas Growth</title>
+<style>
+:root{--bg:#090a0c;--card:#1b1e25;--line:#2c303a;--mut:#a7adb8;--red:#e10600;--grn:#2ecc71}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding-bottom:80px}
+header{padding:16px;background:var(--red)}h1{margin:0;font-size:22px}
+nav{display:flex;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
+nav button{flex:1;padding:12px;background:none;border:0;color:var(--mut);font-size:15px;font-weight:700}
+nav button.on{color:#fff;border-bottom:3px solid var(--red)}
+.row{display:flex;gap:8px;padding:10px;align-items:center}
+select,input{background:#0e1014;color:#fff;border:1px solid #3a3f4b;border-radius:10px;padding:10px;font-size:16px;width:100%}
+.ex{background:var(--card);margin:10px;border-radius:14px;padding:12px 14px}
+.ex h2{margin:0 0 2px;font-size:16px}.meta{color:var(--mut);font-size:13px}
+.last{color:#e6b35a;font-size:13px;margin:6px 0}
+.set{display:grid;grid-template-columns:44px 1fr 1fr 34px;gap:6px;align-items:center;margin-top:6px}
+.set span{color:var(--mut);font-size:13px}
+.set.skip{opacity:.35}
+.chk{width:34px;height:34px;padding:0;border-radius:50%;background:#0e1014;border:1px solid #3a3f4b;color:#fff}
+.chk.done{background:var(--grn);color:#000;border-color:var(--grn)}
+.save{position:fixed;bottom:0;left:0;right:0;padding:12px;background:var(--bg);border-top:1px solid var(--line)}
+.btn{width:100%;padding:14px;border:0;border-radius:12px;background:var(--red);color:#fff;font-size:17px;font-weight:700}
+.btn.alt{background:#2c303a;margin-top:8px}
+.note{padding:4px 16px;color:#e6b35a;font-size:14px}
+.up{color:var(--grn)}.dn{color:#ff6b6b}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+.hide{display:none}
+</style></head><body>
+<header><h1>Atlas Growth</h1></header>
+<nav><button id="t1" class="on">Log</button><button id="t2">History</button><button id="t3">Backup</button></nav>
+
+<section id="v1">
+<div class="row"><input type="date" id="date"/><select id="day"></select></div>
+<div class="row"><select id="mode"><option value="blast">Blast (all sets)</option><option value="cruise">Cruise (skip last set)</option></select></div>
+<p class="note" id="status"></p>
+<div id="list"></div>
+<div class="save"><button class="btn" id="save">Save workout</button></div>
+</section>
+
+<section id="v2" class="hide">
+<div class="row"><select id="hex"></select></div>
+<div id="hist"></div>
+</section>
+
+<section id="v3" class="hide">
+<div class="ex"><p class="meta">Data is stored on this device in the browser. Export a backup regularly, especially if you open this as a local file.</p>
+<button class="btn" id="exp">Export backup (JSON)</button>
+<button class="btn alt" id="imp">Import backup</button>
+<input type="file" id="file" accept="application/json" class="hide"/>
+<button class="btn alt" id="wipe">Delete all data</button></div>
+</section>
+
+<script>
+const PLAN={
+"Monday · Lower A":[["Panatta Super Hack Squat","6-10 · RIR 1-2",3],["Hammer Strength V-Squat","8-12 · RIR 1-2",3],["DB Bulgarian Split Squat","8-12 / leg · RIR 1-2",3],["Newtech Leg Extension","10-15 · RIR 0-1",3],["HS Standing Calf Raise","8-12 · RIR 1",4]],
+"Tuesday · Push":[["Panatta Super Inclined Bench","6-9 · RIR 1-2",3],["M-Torture Incline Chest Press","8-12 · RIR 1-2",3],["M-Torture Pec Dec Fly","10-15 · RIR 1",3],["Newtech Standing Lateral Raise","12-18 · RIR 1",3],["Newtech Multi Lateral Raise","15-20 · RIR 0-1",3],["Panatta Triceps Machine","10-15 · RIR 1",2]],
+"Wednesday · Pull":[["M-Torture Vertical Pull Down","6-10 · RIR 1-2",3],["Panatta T-Bar Row","8-12 · RIR 1-2",3],["Panatta Super Low Row","8-12 · RIR 1-2",3],["Panatta Super Pullover","10-15 · RIR 1",3],["Advance Pro Rear Delt","12-18 · RIR 1",3],["Panatta Curling Machine","8-12 · RIR 1",2]],
+"Thursday · Lower B":[["Barbell RDL","6-10 · RIR 1-2",3],["HS Seated Leg Curl","8-12 · RIR 1-2",3],["Advance Pro Prone Leg Curl","10-15 · RIR 0-1",3],["Barbell Hip Thrust","8-12 · RIR 1-2",3],["HS Standing Calf Raise","8-12 · RIR 1",4]],
+"Friday · Pump":[["Newtech Shoulder Press","8-12 · RIR 1-2",3],["M-Torture High Row","10-15 · RIR 1",3],["Panatta Curling Machine","8-12 · RIR 1",3],["Panatta French Press","10-15 · RIR 1",3],["Panatta Abdominal Crunch","12-20 · RIR 1",4]]};
+const KEY="atlasGrowthLogs.v1";
+const $=id=>document.getElementById(id);
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return[]}};
+const store=l=>localStorage.setItem(KEY,JSON.stringify(l));
+const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+const dayNames=Object.keys(PLAN);
+const e1=(w,r)=>w*(1+r/30);
+
+dayNames.forEach(d=>$("day").add(new Option(d,d)));
+$("date").value=today();
+function autoDay(){const wd=new Date($("date").value+"T12:00:00").getDay();$("day").value=dayNames[Math.min(Math.max(wd-1,0),4)]}
+autoDay();
+
+function lastFor(name,before){
+  const logs=load().filter(l=>l.date<before).sort((a,b)=>b.date.localeCompare(a.date));
+  for(const l of logs){const e=l.exercises.find(x=>x.name===name&&x.sets.some(s=>s.w!==""&&s.r!==""));if(e)return{date:l.date,sets:e.sets}}
+  return null;
+}
+function render(){
+  const date=$("date").value,day=$("day").value,cruise=$("mode").value==="cruise";
+  const existing=load().find(l=>l.date===date&&l.day===day);
+  $("status").textContent=existing?"Editing saved workout for this date.":"";
+  const box=$("list");box.innerHTML="";
+  PLAN[day].forEach(([name,meta,n])=>{
+    const ex=existing&&existing.exercises.find(x=>x.name===name);
+    const last=lastFor(name,date);
+    const div=document.createElement("div");div.className="ex";div.dataset.name=name;
+    let h=`<h2>${name}</h2><div class="meta">${meta} · ${n} sets</div>`;
+    h+=last?`<div class="last">Last (${last.date}): ${last.sets.filter(s=>s.w!==""&&s.r!=="").map(s=>s.w+" x "+s.r).join(" · ")}</div>`:`<div class="last">No history yet</div>`;
+    for(let i=0;i<n;i++){
+      const s=ex&&ex.sets[i]||{w:"",r:"",done:false};
+      const skip=cruise&&i===n-1;
+      const ph=last&&last.sets[i]?last.sets[i]:{w:"lb",r:"reps"};
+      h+=`<div class="set ${skip?'skip':''}"><span>Set ${i+1}</span><input inputmode="decimal" class="w" placeholder="${ph.w||'lb'}" value="${s.w}"/><input inputmode="numeric" class="r" placeholder="${ph.r||'reps'}" value="${s.r}"/><button class="chk ${s.done?'done':''}" type="button">✓</button></div>`;
+    }
+    div.innerHTML=h;box.appendChild(div);
+  });
+  box.querySelectorAll(".chk").forEach(b=>b.onclick=()=>b.classList.toggle("done"));
+}
+$("save").onclick=()=>{
+  const date=$("date").value,day=$("day").value;
+  if(!date)return alert("Pick a date");
+  const exercises=[...document.querySelectorAll("#list .ex")].map(div=>({
+    name:div.dataset.name,
+    sets:[...div.querySelectorAll(".set")].map(r=>({w:r.querySelector(".w").value.trim(),r:r.querySelector(".r").value.trim(),done:r.querySelector(".chk").classList.contains("done")}))
+  }));
+  let logs=load().filter(l=>!(l.date===date&&l.day===day));
+  logs.push({date,day,exercises});store(logs);
+  $("status").textContent="Saved ✓ "+new Date().toLocaleTimeString();
+  fillHist();
+};
+["date","day","mode"].forEach(id=>$(id).onchange=()=>{if(id==="date")autoDay();render()});
+
+function allNames(){const s=new Set();Object.values(PLAN).flat().forEach(e=>s.add(e[0]));return[...s]}
+function fillHist(){const cur=$("hex").value;$("hex").innerHTML="";allNames().forEach(n=>$("hex").add(new Option(n,n)));if(cur)$("hex").value=cur;showHist()}
+function showHist(){
+  const name=$("hex").value;
+  const rows=load().sort((a,b)=>b.date.localeCompare(a.date)).map(l=>{
+    const e=l.exercises.find(x=>x.name===name);if(!e)return null;
+    const sets=e.sets.map(s=>({w:parseFloat(s.w),r:parseInt(s.r)})).filter(s=>s.w>=0&&s.r>0);
+    if(!sets.length)return null;
+    return{date:l.date,sets,top:Math.max(...sets.map(s=>e1(s.w,s.r))),vol:sets.reduce((a,s)=>a+s.w*s.r,0)};
+  }).filter(Boolean);
+  if(!rows.length){$("hist").innerHTML='<p class="note">No logged sessions yet.</p>';return}
+  let h='<div class="ex"><table><tr><th>Date</th><th>Sets</th><th>Volume</th><th>Est 1RM</th></tr>';
+  rows.forEach((r,i)=>{
+    const p=rows[i+1];let arrow="";
+    if(p){const d=r.top-p.top;arrow=d>0.5?'<span class="up"> ▲</span>':d<-0.5?'<span class="dn"> ▼</span>':" ="}
+    h+=`<tr><td>${r.date}</td><td>${r.sets.map(s=>s.w+"x"+s.r).join(", ")}</td><td>${Math.round(r.vol)}</td><td>${Math.round(r.top)}${arrow}</td></tr>`;
+  });
+  const best=Math.max(...rows.map(r=>r.top));
+  $("hist").innerHTML=`<p class="note">Best est. 1RM: ${Math.round(best)} · Sessions: ${rows.length}</p>`+h+"</table></div>";
+}
+$("hex").onchange=showHist;
+
+function tab(n){[1,2,3].forEach(i=>{$("v"+i).classList.toggle("hide",i!==n);$("t"+i).classList.toggle("on",i===n)});if(n===2)fillHist();if(n===1)render()}
+[1,2,3].forEach(i=>$("t"+i).onclick=()=>tab(i));
+$("exp").onclick=()=>{const b=new Blob([JSON.stringify(load(),null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="atlas-growth-backup-"+today()+".json";a.click()};
+$("imp").onclick=()=>$("file").click();
+$("file").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d))throw 0;store(d);alert("Imported "+d.length+" workouts");render()}catch(x){alert("Invalid backup file")}};r.readAsText(f)};
+$("wipe").onclick=()=>{if(confirm("Delete all logged workouts?")){localStorage.removeItem(KEY);render()}};
+render();
+</script></body></html>
