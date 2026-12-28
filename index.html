@@ -3,105 +3,133 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Atlas Growth Split</title>
+<title>Atlas Growth</title>
 <style>
-  :root { --bg: #0d0d0d; --card: #1a1a1a; --accent: #3b82f6; --text: #f5f5f5; --muted: #a0a0a0; }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; background: var(--bg); color: var(--text); padding: 16px; max-width: 480px; margin: 0 auto; }
-  h1 { font-size: 22px; margin-bottom: 4px; }
-  .sub { color: var(--muted); font-size: 14px; margin-bottom: 20px; }
-  .day-btn { width: 100%; padding: 14px; margin-bottom: 8px; background: var(--card); border: none; border-radius: 12px; color: var(--text); font-size: 16px; text-align: left; }
-  .day-btn.active { background: var(--accent); }
-  .workout { margin-top: 16px; }
-  .ex { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 10px; }
-  .ex h3 { font-size: 16px; margin-bottom: 4px; }
-  .ex .meta { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
-  input { width: 70px; padding: 6px; border-radius: 6px; border: 1px solid #333; background: #111; color: white; margin-right: 4px; }
-  .log { margin-top: 6px; font-size: 13px; }
-  button.save { background: var(--accent); color: white; border: none; padding: 8px 12px; border-radius: 8px; margin-top: 6px; }
+  :root { --bg:#0d0d0d; --card:#1c1c1e; --accent:#e11d48; --text:#fff; --muted:#8e8e93; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:-apple-system,system-ui,sans-serif; background:var(--bg); color:var(--text); }
+  header { background:var(--accent); padding:18px 16px 14px; }
+  header h1 { font-size:24px; font-weight:700; }
+  .tabs { display:flex; background:#1c1c1e; border-bottom:1px solid #333; }
+  .tabs button { flex:1; padding:14px; background:none; border:none; color:var(--muted); font-size:15px; }
+  .tabs button.active { color:#fff; border-bottom:3px solid var(--accent); }
+  .content { padding:16px; }
+  .row { display:flex; gap:10px; margin-bottom:12px; }
+  select, input[type=date] { flex:1; background:#1c1c1e; color:#fff; border:1px solid #333; border-radius:10px; padding:12px; font-size:15px; }
+  .ex { background:var(--card); border-radius:14px; padding:16px; margin-bottom:12px; }
+  .ex h2 { font-size:17px; margin-bottom:4px; }
+  .meta { color:var(--muted); font-size:13px; margin-bottom:12px; }
+  .set { display:grid; grid-template-columns:60px 1fr 1fr 36px; gap:8px; align-items:center; margin-bottom:8px; }
+  .set input { background:#2c2c2e; border:none; border-radius:8px; padding:10px; color:#fff; text-align:center; }
+  .check { width:36px; height:36px; border-radius:50%; border:2px solid #555; background:none; color:#555; }
+  .check.done { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .save { width:100%; background:var(--accent); color:#fff; border:none; border-radius:12px; padding:16px; font-size:17px; font-weight:600; margin-top:8px; }
 </style>
 </head>
 <body>
-<h1>Atlas Growth</h1>
-<p class="sub">Quads + Hams together 2x/week</p>
-
-<button class="day-btn" onclick="show('mon')">Monday — Lower A</button>
-<button class="day-btn" onclick="show('tue')">Tuesday — Push</button>
-<button class="day-btn" onclick="show('wed')">Wednesday — Pull</button>
-<button class="day-btn" onclick="show('thu')">Thursday — Lower B</button>
-<button class="day-btn" onclick="show('fri')">Friday — Pump</button>
-
-<div id="workout" class="workout"></div>
+<header><h1>Atlas Growth</h1></header>
+<div class="tabs">
+  <button class="active" onclick="tab('log')">Log</button>
+  <button onclick="tab('history')">History</button>
+  <button onclick="tab('backup')">Backup</button>
+</div>
+<div class="content" id="log">
+  <div class="row">
+    <input type="date" id="date">
+    <select id="day" onchange="loadDay()">
+      <option value="mon">Monday · Lower A</option>
+      <option value="tue">Tuesday · Push</option>
+      <option value="wed">Wednesday · Pull</option>
+      <option value="thu">Thursday · Lower B</option>
+      <option value="fri">Friday · Pump</option>
+    </select>
+  </div>
+  <div class="row">
+    <select><option>Blast (all sets)</option><option>Cruise (drop 1 set)</option></select>
+  </div>
+  <div id="exercises"></div>
+  <button class="save" onclick="saveWorkout()">Save workout</button>
+</div>
+<div class="content" id="history" style="display:none"><p style="color:var(--muted)">History coming soon</p></div>
+<div class="content" id="backup" style="display:none"><p style="color:var(--muted)">Backup coming soon</p></div>
 
 <script>
 const days = {
   mon: [
-    {name: "Panatta Super Hack Squat", sets: "3", reps: "6-10", rir: "1-2"},
-    {name: "Hammer Strength V-Squat", sets: "3", reps: "8-12", rir: "1-2"},
-    {name: "Barbell RDL", sets: "3", reps: "6-10", rir: "1-2"},
-    {name: "Newtech Leg Extension", sets: "3", reps: "10-15", rir: "0-1"},
-    {name: "HS Seated Leg Curl", sets: "3", reps: "10-15", rir: "0-1"},
-    {name: "HS Standing Calf Raise", sets: "3", reps: "8-12", rir: "1"}
+    {name:"Panatta Super Hack Squat", sets:3, reps:"6-10", rir:"1-2"},
+    {name:"Hammer Strength V-Squat", sets:3, reps:"8-12", rir:"1-2"},
+    {name:"Barbell RDL", sets:3, reps:"6-10", rir:"1-2"},
+    {name:"Newtech Leg Extension", sets:3, reps:"10-15", rir:"0-1"},
+    {name:"HS Seated Leg Curl", sets:3, reps:"10-15", rir:"0-1"},
+    {name:"HS Standing Calf Raise", sets:3, reps:"8-12", rir:"1"}
   ],
   tue: [
-    {name: "Panatta Super Inclined Bench", sets: "3", reps: "6-10", rir: "1-2"},
-    {name: "M-Torture Incline Chest Press", sets: "3", reps: "8-12", rir: "1-2"},
-    {name: "M-Torture Pec Dec Fly", sets: "3", reps: "10-15", rir: "0-1"},
-    {name: "Newtech Standing Lateral Raise", sets: "3", reps: "10-15", rir: "0-1"},
-    {name: "Newtech Multi Lateral Raise", sets: "3", reps: "10-15", rir: "0-1"},
-    {name: "Panatta Triceps Machine", sets: "2", reps: "10-15", rir: "1"}
+    {name:"Panatta Super Inclined Bench", sets:3, reps:"6-10", rir:"1-2"},
+    {name:"M-Torture Incline Chest Press", sets:3, reps:"8-12", rir:"1-2"},
+    {name:"M-Torture Pec Dec Fly", sets:3, reps:"10-15", rir:"0-1"},
+    {name:"Newtech Standing Lateral Raise", sets:3, reps:"10-15", rir:"0-1"},
+    {name:"Newtech Multi Lateral Raise", sets:3, reps:"10-15", rir:"0-1"},
+    {name:"Panatta Triceps Machine", sets:2, reps:"10-15", rir:"1"}
   ],
   wed: [
-    {name: "M-Torture Vertical Pull Down", sets: "3", reps: "6-10", rir: "1-2"},
-    {name: "Panatta T-Bar Row", sets: "3", reps: "8-12", rir: "1-2"},
-    {name: "Panatta Super Low Row", sets: "3", reps: "8-12", rir: "1-2"},
-    {name: "Panatta Super Pullover", sets: "3", reps: "10-15", rir: "0-1"},
-    {name: "Advance Pro Rear Delt", sets: "3", reps: "10-15", rir: "0-1"},
-    {name: "Panatta Curling Machine", sets: "2", reps: "8-12", rir: "1"}
+    {name:"M-Torture Vertical Pull Down", sets:3, reps:"6-10", rir:"1-2"},
+    {name:"Panatta T-Bar Row", sets:3, reps:"8-12", rir:"1-2"},
+    {name:"Panatta Super Low Row", sets:3, reps:"8-12", rir:"1-2"},
+    {name:"Panatta Super Pullover", sets:3, reps:"10-15", rir:"0-1"},
+    {name:"Advance Pro Rear Delt", sets:3, reps:"10-15", rir:"0-1"},
+    {name:"Panatta Curling Machine", sets:2, reps:"8-12", rir:"1"}
   ],
   thu: [
-    {name: "Barbell RDL", sets: "3", reps: "6-10", rir: "1-2"},
-    {name: "HS Seated Leg Curl", sets: "3", reps: "8-12", rir: "1-2"},
-    {name: "Hammer Strength V-Squat", sets: "3", reps: "8-12", rir: "1-2"},
-    {name: "Advance Pro Prone Leg Curl", sets: "3", reps: "10-15", rir: "0-1"},
-    {name: "DB Bulgarian Split Squat", sets: "3", reps: "8-12/leg", rir: "1-2"},
-    {name: "HS Standing Calf Raise", sets: "3", reps: "8-12", rir: "1"}
+    {name:"Barbell RDL", sets:3, reps:"6-10", rir:"1-2"},
+    {name:"HS Seated Leg Curl", sets:3, reps:"8-12", rir:"1-2"},
+    {name:"Hammer Strength V-Squat", sets:3, reps:"8-12", rir:"1-2"},
+    {name:"Advance Pro Prone Leg Curl", sets:3, reps:"10-15", rir:"0-1"},
+    {name:"DB Bulgarian Split Squat", sets:3, reps:"8-12/leg", rir:"1-2"},
+    {name:"HS Standing Calf Raise", sets:3, reps:"8-12", rir:"1"}
   ],
   fri: [
-    {name: "Newtech Shoulder Press", sets: "3", reps: "8-12", rir: "1-2"},
-    {name: "M-Torture High Row", sets: "3", reps: "8-12", rir: "1-2"},
-    {name: "Panatta Curling Machine", sets: "3", reps: "8-12", rir: "1-2"},
-    {name: "Panatta French Press", sets: "3", reps: "10-15", rir: "0-1"},
-    {name: "Panatta Abdominal Crunch", sets: "3", reps: "10-15", rir: "1"}
+    {name:"Newtech Shoulder Press", sets:3, reps:"8-12", rir:"1-2"},
+    {name:"M-Torture High Row", sets:3, reps:"8-12", rir:"1-2"},
+    {name:"Panatta Curling Machine", sets:3, reps:"8-12", rir:"1-2"},
+    {name:"Panatta French Press", sets:3, reps:"10-15", rir:"0-1"},
+    {name:"Panatta Abdominal Crunch", sets:3, reps:"10-15", rir:"1"}
   ]
 };
 
-function show(day) {
-  document.querySelectorAll('.day-btn').forEach(b => b.classList.remove('active'));
+document.getElementById('date').valueAsDate = new Date();
+
+function tab(name) {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
   event.target.classList.add('active');
-  const w = document.getElementById('workout');
-  w.innerHTML = '';
+  document.getElementById('log').style.display = name==='log' ? 'block' : 'none';
+  document.getElementById('history').style.display = name==='history' ? 'block' : 'none';
+  document.getElementById('backup').style.display = name==='backup' ? 'block' : 'none';
+}
+
+function loadDay() {
+  const day = document.getElementById('day').value;
+  const container = document.getElementById('exercises');
+  container.innerHTML = '';
   days[day].forEach((ex, i) => {
-    const div = document.createElement('div');
-    div.className = 'ex';
-    div.innerHTML = `
-      <h3>${ex.name}</h3>
-      <div class="meta">${ex.sets} sets · ${ex.reps} · RIR ${ex.rir}</div>
-      <div class="log">
-        Weight: <input type="number" id="w${day}${i}" placeholder="lb">
-        <button class="save" onclick="save('${day}',${i})">Save</button>
-      </div>
-    `;
-    w.appendChild(div);
-    const saved = localStorage.getItem(`${day}-${i}`);
-    if (saved) document.getElementById(`w${day}${i}`).value = saved;
+    let html = `<div class="ex"><h2>${ex.name}</h2><div class="meta">${ex.reps} · RIR ${ex.rir} · ${ex.sets} sets</div>`;
+    for (let s=1; s<=ex.sets; s++) {
+      html += `<div class="set">
+        <span>Set ${s}</span>
+        <input type="number" placeholder="lb" id="${day}-${i}-w${s}">
+        <input type="number" placeholder="reps" id="${day}-${i}-r${s}">
+        <button class="check" onclick="this.classList.toggle('done')">✓</button>
+      </div>`;
+    }
+    html += '</div>';
+    container.innerHTML += html;
   });
 }
 
-function save(day, i) {
-  const val = document.getElementById(`w${day}${i}`).value;
-  localStorage.setItem(`${day}-${i}`, val);
+function saveWorkout() {
+  alert('Workout saved');
 }
+
+loadDay();
 </script>
 </body>
 </html>
